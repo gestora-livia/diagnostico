@@ -1,0 +1,1196 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>D.O.L. — Diagnóstico Operacional de Lançamentos</title>
+<link href="https://fonts.cdnfonts.com/css/aileron" rel="stylesheet">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,700;1,400;1,600;1,700&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    /* Brand */
+    --ouro: #947653;
+    --ouro-escuro: #5b3b03;
+    --ouro-claro: #ffe1a1;
+    --ouro-palido: #fff8ec;
+    --ouro-mid: #e8c97a;
+
+    /* Funcionais */
+    --vermelho: #b5341f;
+    --vermelho-claro: #fdecea;
+    --amarelo: #947653;
+    --amarelo-claro: #fff8ec;
+    --azul: #5b3b03;
+    --azul-claro: #fff3de;
+
+    /* Neutros */
+    --preto: #1a1510;
+    --cinza-1: #faf7f2;
+    --cinza-2: #ede8df;
+    --cinza-3: #d5cfc3;
+    --cinza-texto: #6b6358;
+    --branco: #fffdf9;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    font-family: 'Aileron', sans-serif;
+    background: var(--branco);
+    color: var(--preto);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* ── TELAS ── */
+  .tela { display: none; min-height: 100vh; }
+  .tela.ativa { display: flex; flex-direction: column; }
+
+  /* ── TELA 1: CAPTURA ── */
+  #tela-captura {
+    background: var(--preto);
+    position: relative;
+    overflow: hidden;
+  }
+
+  .captura-bg {
+    position: absolute; inset: 0;
+    background: radial-gradient(ellipse 70% 55% at 75% 45%, #3d2200 0%, transparent 55%),
+                radial-gradient(ellipse 60% 70% at 5% 90%, #94765318 0%, transparent 60%);
+  }
+
+  .captura-grid {
+    position: absolute; inset: 0;
+    background-image: linear-gradient(var(--ouro-escuro) 1px, transparent 1px),
+                      linear-gradient(90deg, var(--ouro-escuro) 1px, transparent 1px);
+    background-size: 60px 60px;
+    opacity: 0.08;
+  }
+
+  .captura-inner {
+    position: relative; z-index: 2;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0;
+    min-height: 100vh;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 60px 40px;
+    align-items: center;
+  }
+
+  .captura-left { padding-right: 60px; }
+
+  .tag-superior {
+    display: inline-flex; align-items: center; gap: 8px;
+    border: 1px solid var(--ouro-claro);
+    color: var(--ouro-claro);
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.15em; text-transform: uppercase;
+    padding: 6px 14px; border-radius: 2px;
+    margin-bottom: 32px;
+  }
+
+  .tag-superior span { width: 6px; height: 6px; background: var(--ouro-claro); border-radius: 50%; display: inline-block; animation: pulse 2s infinite; }
+
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:0.3} }
+
+  .badge-gratuito {
+    display: inline-block;
+    background: var(--ouro-claro);
+    color: var(--ouro-escuro);
+    font-size: 11px; font-weight: 600;
+    letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 5px 12px; border-radius: 2px;
+    margin-bottom: 24px;
+  }
+
+  .captura-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: clamp(32px, 4vw, 52px);
+    line-height: 1.1;
+    color: white;
+    margin-bottom: 24px;
+  }
+
+  .captura-titulo em {
+    font-style: italic;
+    color: var(--ouro-claro);
+  }
+
+  .captura-sub {
+    font-size: 16px; line-height: 1.65;
+    color: #c4b89a;
+    margin-bottom: 36px;
+    max-width: 480px;
+  }
+
+  .beneficios {
+    display: flex; flex-direction: column; gap: 10px;
+    margin-bottom: 40px;
+  }
+
+  .beneficio {
+    display: flex; align-items: center; gap: 10px;
+    font-size: 14px; color: #D4D0C4;
+  }
+
+  .beneficio::before {
+    content: '';
+    width: 20px; height: 20px; flex-shrink: 0;
+    background: var(--ouro-claro);
+    border-radius: 50%;
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='%23947653'%3E%3Cpath fill-rule='evenodd' d='M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z' clip-rule='evenodd'/%3E%3C/svg%3E");
+    background-size: 14px; background-repeat: no-repeat; background-position: center;
+  }
+
+  /* FORM */
+  .captura-form-wrap {
+    background: white;
+    border-radius: 4px;
+    padding: 48px 40px;
+    box-shadow: 0 40px 80px rgba(0,0,0,0.4);
+    position: relative;
+  }
+
+  .form-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px; color: var(--preto);
+    margin-bottom: 6px;
+  }
+  .form-sub { font-size: 14px; color: var(--cinza-texto); margin-bottom: 28px; }
+
+  .campo { margin-bottom: 18px; }
+  .campo label {
+    display: block;
+    font-size: 12px; font-weight: 600; letter-spacing: 0.05em;
+    color: var(--cinza-texto); text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+  .campo input {
+    width: 100%;
+    border: 1.5px solid var(--cinza-3);
+    border-radius: 3px;
+    padding: 13px 16px;
+    font-family: 'Aileron', sans-serif;
+    font-size: 15px; color: var(--preto);
+    background: var(--cinza-1);
+    transition: border-color 0.2s, background 0.2s;
+    outline: none;
+  }
+  .campo input:focus { border-color: var(--ouro-escuro); background: white; }
+  .campo input::placeholder { color: #B0ADA4; }
+
+  .btn-principal {
+    width: 100%;
+    background: var(--ouro-claro);
+    color: var(--ouro-escuro);
+    border: none; cursor: pointer;
+    border-radius: 3px;
+    padding: 16px;
+    font-family: 'Aileron', sans-serif;
+    font-size: 15px; font-weight: 600;
+    letter-spacing: 0.05em; text-transform: uppercase;
+    margin-top: 8px;
+    transition: background 0.2s, transform 0.1s;
+  }
+  .btn-principal:hover { background: var(--ouro-escuro); }
+  .btn-principal:active { transform: scale(0.99); }
+
+  .form-rodape {
+    text-align: center;
+    font-size: 12px; color: #B0ADA4;
+    margin-top: 16px;
+  }
+
+  /* ── TELA 2: QUESTIONÁRIO ── */
+  #tela-quiz {
+    background: var(--cinza-1);
+  }
+
+  .quiz-header {
+    background: var(--ouro-escuro);
+    padding: 20px 40px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+
+  .quiz-logo {
+    font-family: 'Playfair Display', serif;
+    color: white; font-size: 18px;
+  }
+  .quiz-logo span { color: var(--ouro-claro); }
+
+  .quiz-progresso-wrap { display: flex; align-items: center; gap: 12px; }
+  .quiz-progresso-texto { font-size: 13px; color: #c4b89a; }
+  .quiz-progresso-bar {
+    width: 160px; height: 4px;
+    background: #2e1c00; border-radius: 2px; overflow: hidden;
+  }
+  .quiz-progresso-fill {
+    height: 100%; background: var(--ouro-claro); border-radius: 2px;
+    transition: width 0.4s ease;
+  }
+
+  .quiz-inner {
+    max-width: 860px; margin: 0 auto;
+    padding: 48px 40px;
+    flex: 1;
+  }
+
+  .fase-badge {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--ouro-claro);
+    color: var(--ouro-escuro);
+    font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+    padding: 6px 14px; border-radius: 2px;
+    margin-bottom: 16px;
+  }
+
+  .fase-numero {
+    width: 18px; height: 18px;
+    background: var(--ouro-escuro); color: white;
+    border-radius: 50%;
+    font-size: 10px; font-weight: 700;
+    display: inline-flex; align-items: center; justify-content: center;
+  }
+
+  .quiz-instrucao {
+    font-size: 13px; color: var(--cinza-texto);
+    margin-bottom: 6px; font-weight: 500;
+    letter-spacing: 0.03em;
+  }
+
+  .quiz-fase-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px; color: var(--preto);
+    margin-bottom: 32px; line-height: 1.2;
+  }
+
+  .secao-titulo {
+    font-size: 12px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 14px; padding-bottom: 10px;
+    border-bottom: 1.5px solid var(--cinza-2);
+  }
+  .secao-titulo.neg { color: var(--vermelho); }
+  .secao-titulo.pos { color: var(--ouro-escuro); margin-top: 28px; }
+
+  .opcoes { display: flex; flex-direction: column; gap: 8px; margin-bottom: 8px; }
+
+  .opcao {
+    display: flex; align-items: flex-start; gap: 12px;
+    padding: 14px 16px;
+    border: 1.5px solid var(--cinza-2);
+    border-radius: 3px;
+    cursor: pointer;
+    background: white;
+    transition: border-color 0.15s, background 0.15s;
+    user-select: none;
+  }
+  .opcao:hover { border-color: var(--cinza-3); }
+  .opcao.selecionada.neg { border-color: var(--vermelho); background: var(--vermelho-claro); }
+  .opcao.selecionada.pos { border-color: var(--ouro-escuro); background: var(--ouro-claro); }
+
+  .opcao-check {
+    width: 18px; height: 18px; flex-shrink: 0; margin-top: 1px;
+    border: 2px solid var(--cinza-3);
+    border-radius: 3px;
+    transition: all 0.15s;
+    display: flex; align-items: center; justify-content: center;
+  }
+  .opcao.selecionada.neg .opcao-check { border-color: var(--vermelho); background: var(--vermelho); }
+  .opcao.selecionada.pos .opcao-check { border-color: var(--ouro-escuro); background: var(--ouro-escuro); }
+  .opcao-check svg { display: none; }
+  .opcao.selecionada .opcao-check svg { display: block; }
+
+  .opcao-texto { font-size: 14px; line-height: 1.5; color: var(--preto); }
+
+  .quiz-nav {
+    display: flex; align-items: center; justify-content: space-between;
+    margin-top: 40px; padding-top: 28px;
+    border-top: 1px solid var(--cinza-2);
+  }
+
+  .btn-voltar {
+    background: none; border: 1.5px solid var(--cinza-3);
+    border-radius: 3px; padding: 12px 24px;
+    font-family: 'Aileron', sans-serif;
+    font-size: 14px; font-weight: 500; color: var(--cinza-texto);
+    cursor: pointer; transition: all 0.15s;
+  }
+  .btn-voltar:hover { border-color: var(--preto); color: var(--preto); }
+
+  .btn-avancar {
+    background: var(--preto);
+    border: none; border-radius: 3px;
+    padding: 14px 32px;
+    font-family: 'Aileron', sans-serif;
+    font-size: 14px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+    color: white; cursor: pointer; transition: background 0.15s;
+  }
+  .btn-avancar:hover { background: #3d2200; }
+
+  /* ── TELA 3: CARREGAMENTO ── */
+  #tela-loading {
+    background: var(--preto);
+    align-items: center; justify-content: center;
+    flex-direction: column; gap: 24px;
+  }
+
+  .loading-icone {
+    width: 64px; height: 64px;
+    border: 3px solid #2e2010;
+    border-top-color: var(--ouro-claro);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .loading-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px; color: var(--ouro-claro); text-align: center;
+  }
+  .loading-sub { font-size: 15px; color: #c4b89a; text-align: center; max-width: 400px; line-height: 1.6; }
+
+  /* ── TELA 4: RESULTADO ── */
+  #tela-resultado {
+    background: var(--cinza-1);
+    flex-direction: column;
+  }
+
+  .resultado-header {
+    background: var(--ouro-escuro);
+    padding: 24px 48px;
+    display: flex; align-items: center; gap: 16px;
+  }
+  .resultado-header-logo {
+    font-family: 'Playfair Display', serif;
+    color: white; font-size: 20px;
+  }
+  .resultado-header-logo span { color: var(--ouro-claro); }
+  .resultado-header-divider { width: 1px; height: 24px; background: #9b7e4a; }
+  .resultado-header-sub { font-size: 13px; color: #c4b89a; }
+
+  .resultado-inner {
+    max-width: 900px; margin: 0 auto;
+    padding: 48px 40px 80px;
+    width: 100%;
+  }
+
+  /* saudação */
+  .resultado-saudacao {
+    margin-bottom: 40px;
+    padding-bottom: 32px;
+    border-bottom: 1px solid var(--cinza-2);
+  }
+  .resultado-saudacao-tag {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--ouro); margin-bottom: 10px;
+  }
+  .resultado-saudacao-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: 36px; line-height: 1.15; color: var(--preto);
+    margin-bottom: 16px;
+  }
+  .resultado-saudacao-texto { font-size: 15px; line-height: 1.7; color: var(--cinza-texto); max-width: 700px; }
+
+  /* painel de fases */
+  .painel-fases {
+    background: white; border-radius: 4px;
+    border: 1px solid var(--cinza-2);
+    overflow: hidden; margin-bottom: 40px;
+  }
+  .painel-fases-header {
+    background: var(--ouro-escuro); padding: 16px 24px;
+    display: grid; grid-template-columns: 1fr 80px 120px 100px;
+    gap: 16px;
+  }
+  .painel-fases-header span {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.1em; text-transform: uppercase;
+    color: #c4b89a;
+  }
+  .painel-fase-row {
+    padding: 16px 24px;
+    display: grid; grid-template-columns: 1fr 80px 120px 100px;
+    gap: 16px; align-items: center;
+    border-bottom: 1px solid var(--cinza-2);
+    transition: background 0.15s;
+  }
+  .painel-fase-row:last-child { border-bottom: none; }
+  .painel-fase-row:hover { background: var(--cinza-1); }
+  .painel-fase-nome { font-size: 14px; font-weight: 500; color: var(--preto); }
+  .painel-fase-score { font-size: 15px; font-weight: 700; text-align: center; }
+  .status-badge {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 4px 12px; border-radius: 2px;
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+  }
+  .status-otimo { background: var(--ouro-claro); color: var(--ouro-escuro); }
+  .status-atencao { background: var(--amarelo-claro); color: #7A4800; }
+  .status-critico { background: var(--vermelho-claro); color: var(--vermelho); }
+  .prio-badge {
+    font-size: 11px; font-weight: 600; text-align: center;
+    color: var(--cinza-texto);
+  }
+  .prio-alta { color: var(--vermelho); }
+  .prio-media { color: var(--amarelo); }
+  .prio-baixa { color: var(--ouro-escuro); }
+
+  /* diagnóstico geral */
+  .diagnostico-geral {
+    border-radius: 4px; padding: 32px 36px;
+    margin-bottom: 40px;
+    border-left: 4px solid;
+  }
+  .diagnostico-geral.otimo { background: var(--ouro-palido); border-color: var(--ouro); }
+  .diagnostico-geral.atencao { background: #fff8ec; border-color: var(--ouro); }
+  .diagnostico-geral.critico { background: var(--vermelho-claro); border-color: var(--vermelho); }
+
+  .diag-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.12em; text-transform: uppercase;
+    margin-bottom: 10px;
+  }
+  .diag-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: 22px; margin-bottom: 12px; line-height: 1.2;
+  }
+  .diag-texto { font-size: 15px; line-height: 1.7; }
+
+  /* plano personalizado */
+  .plano-secao { margin-bottom: 12px; }
+
+  .plano-fase-header {
+    display: flex; align-items: center; gap: 14px;
+    padding: 20px 24px;
+    background: white; border: 1px solid var(--cinza-2);
+    border-radius: 4px 4px 0 0;
+    cursor: pointer;
+    position: relative;
+  }
+  .plano-fase-header.critico { border-left: 4px solid var(--vermelho); }
+  .plano-fase-header.atencao { border-left: 4px solid var(--ouro); }
+  .plano-fase-header.otimo { border-left: 4px solid var(--ouro-claro); }
+
+  .plano-fase-nome { font-size: 15px; font-weight: 600; color: var(--preto); flex: 1; }
+  .plano-fase-score-badge {
+    font-size: 13px; font-weight: 700; color: var(--cinza-texto);
+  }
+  .plano-chevron {
+    width: 20px; height: 20px; color: var(--cinza-texto);
+    transition: transform 0.25s;
+  }
+  .plano-fase-header.aberta .plano-chevron { transform: rotate(180deg); }
+
+  .plano-fase-body {
+    display: none;
+    background: white;
+    border: 1px solid var(--cinza-2); border-top: none;
+    border-radius: 0 0 4px 4px;
+    padding: 24px;
+  }
+  .plano-fase-body.aberta { display: block; }
+
+  .plano-secao-label {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 12px; padding-bottom: 8px;
+    border-bottom: 1.5px solid;
+  }
+  .plano-secao-label.urgente { color: var(--vermelho); border-color: var(--vermelho-claro); }
+  .plano-secao-label.proximo { color: var(--ouro-escuro); border-color: var(--ouro-claro); margin-top: 24px; }
+
+  .acao-item {
+    display: grid; grid-template-columns: auto 1fr;
+    gap: 12px; padding: 14px 0;
+    border-bottom: 1px solid var(--cinza-2);
+    align-items: start;
+  }
+  .acao-item:last-child { border-bottom: none; }
+
+  .acao-dot {
+    width: 8px; height: 8px; border-radius: 50%;
+    margin-top: 6px; flex-shrink: 0;
+  }
+  .urgente .acao-dot { background: var(--vermelho); }
+  .proximo-grupo .acao-dot { background: var(--ouro-escuro); }
+
+  .acao-problema {
+    font-size: 12px; font-weight: 600; color: var(--cinza-texto);
+    margin-bottom: 5px; font-style: italic;
+  }
+  .acao-texto { font-size: 14px; line-height: 1.6; color: var(--preto); }
+
+  .fase-otima-msg {
+    padding: 16px;
+    background: var(--ouro-palido);
+    border: 1px solid var(--ouro-claro);
+    border-radius: 3px;
+    font-size: 14px; color: var(--ouro-escuro); line-height: 1.6;
+  }
+
+  /* ponte narrativa */
+  .ponte {
+    background: var(--preto);
+    border-radius: 4px;
+    padding: 48px 48px;
+    margin: 48px 0;
+    position: relative; overflow: hidden;
+  }
+  .ponte::before {
+    content: '';
+    position: absolute; top: 0; right: 0;
+    width: 300px; height: 300px;
+    background: radial-gradient(circle, #94765322, transparent 70%);
+    pointer-events: none;
+  }
+  .ponte-tag {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.12em; text-transform: uppercase;
+    color: var(--ouro); margin-bottom: 16px;
+  }
+  .ponte-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: 30px; color: white; line-height: 1.2;
+    margin-bottom: 20px;
+  }
+  .ponte-texto { font-size: 15px; color: #c4b89a; line-height: 1.7; margin-bottom: 16px; }
+  .ponte-destaque {
+    font-family: 'Playfair Display', serif;
+    font-size: 18px; color: white; font-style: italic;
+    border-left: 3px solid var(--ouro-claro);
+    padding-left: 20px; margin: 28px 0;
+  }
+  .ponte-contraste {
+    display: grid; grid-template-columns: 1fr 1fr;
+    gap: 20px; margin-top: 32px;
+  }
+  .contraste-col { padding: 20px; border-radius: 3px; }
+  .contraste-sem { background: #1a1208; }
+  .contraste-com { background: #2e1c00; border: 1px solid var(--ouro-claro); }
+  .contraste-titulo {
+    font-size: 12px; font-weight: 700; letter-spacing: 0.1em; text-transform: uppercase;
+    margin-bottom: 14px;
+  }
+  .contraste-sem .contraste-titulo { color: #6B6B60; }
+  .contraste-com .contraste-titulo { color: var(--ouro-claro); }
+  .contraste-item {
+    display: flex; align-items: flex-start; gap: 8px;
+    font-size: 13px; line-height: 1.5;
+    margin-bottom: 10px;
+  }
+  .contraste-sem .contraste-item { color: #6B6B60; }
+  .contraste-com .contraste-item { color: #e8c97a; }
+  .contraste-item::before {
+    content: '—';
+    flex-shrink: 0; margin-top: 1px;
+    font-size: 11px;
+  }
+  .contraste-sem .contraste-item::before { color: #4C4C44; }
+  .contraste-com .contraste-item::before { color: var(--ouro-claro); }
+
+  /* CTA SOL */
+  .cta-wrap {
+    background: white;
+    border: 1px solid var(--cinza-2);
+    border-radius: 4px; overflow: hidden;
+    margin-bottom: 32px;
+  }
+  .cta-top {
+    background: var(--ouro-escuro);
+    padding: 40px 48px;
+  }
+  .cta-top-titulo {
+    font-family: 'Playfair Display', serif;
+    font-size: 28px; color: white; line-height: 1.2;
+    margin-bottom: 14px;
+  }
+  .cta-top-texto { font-size: 15px; color: #f0ddb3; line-height: 1.7; }
+
+  .cta-bottom { padding: 36px 48px; }
+  .cta-bottom-texto { font-size: 15px; color: var(--cinza-texto); line-height: 1.7; margin-bottom: 28px; }
+
+  .btn-cta {
+    display: block; width: 100%;
+    background: var(--ouro-escuro); color: var(--ouro-claro);
+    border: none; border-radius: 3px;
+    padding: 18px;
+    font-family: 'Aileron', sans-serif;
+    font-size: 14px; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase;
+    cursor: pointer; text-align: center;
+    transition: background 0.2s;
+    margin-bottom: 12px;
+  }
+  .btn-cta:hover { background: #3d2200; }
+  .cta-rodape { font-size: 13px; color: #B0ADA4; text-align: center; }
+
+  /* PDF */
+  .pdf-wrap {
+    background: var(--ouro-palido);
+    border: 1px solid var(--ouro-claro);
+    border-radius: 4px; padding: 28px 36px;
+    margin-bottom: 48px;
+    display: flex; align-items: center; gap: 32px;
+  }
+  .pdf-texto-wrap { flex: 1; }
+  .pdf-titulo { font-size: 16px; font-weight: 600; color: var(--preto); margin-bottom: 6px; }
+  .pdf-sub { font-size: 14px; color: var(--cinza-texto); line-height: 1.6; }
+  .btn-pdf {
+    background: var(--ouro-escuro); color: var(--ouro-claro);
+    border: none; border-radius: 3px;
+    padding: 14px 28px;
+    font-family: 'Aileron', sans-serif;
+    font-size: 13px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase;
+    cursor: pointer; white-space: nowrap;
+    transition: background 0.2s;
+  }
+  .btn-pdf:hover { background: #3d2200; }
+
+  /* RESPONSIVE */
+  @media (max-width: 860px) {
+    .captura-inner { grid-template-columns: 1fr; padding: 40px 24px; }
+    .captura-left { padding-right: 0; margin-bottom: 40px; }
+    .quiz-inner { padding: 32px 24px; }
+    .resultado-inner { padding: 32px 24px 60px; }
+    .painel-fases-header, .painel-fase-row { grid-template-columns: 1fr 60px 90px; }
+    .painel-fases-header span:last-child, .prio-badge { display: none; }
+    .ponte-contraste { grid-template-columns: 1fr; }
+    .pdf-wrap { flex-direction: column; gap: 16px; }
+    .btn-pdf { width: 100%; }
+    .ponte { padding: 36px 28px; }
+    .cta-top, .cta-bottom { padding: 28px 28px; }
+    .resultado-header { padding: 20px 24px; }
+  }
+</style>
+</head>
+<body>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TELA 1: CAPTURA                           -->
+<!-- ══════════════════════════════════════════ -->
+<section id="tela-captura" class="tela ativa">
+  <div class="captura-bg"></div>
+  <div class="captura-grid"></div>
+  <div class="captura-inner">
+    <div class="captura-left">
+      <div class="tag-superior"><span></span> D.O.L. — Diagnóstico Operacional de Lançamentos</div>
+      <div class="badge-gratuito">Diagnóstico Gratuito</div>
+      <h1 class="captura-titulo">Descubra o que está travando os resultados do seu <em>próximo lançamento</em> — antes que ele aconteça.</h1>
+      <p class="captura-sub">Em menos de 3 minutos, o D.O.L. mapeia os pontos exatos onde sua operação está travando seus resultados. Você vai sair com um diagnóstico claro — e um caminho direto para aumentar sua probabilidade de bater metas, sem precisar trabalhar mais ou desgastar sua equipe.</p>
+      <div class="beneficios">
+        <div class="beneficio">Maior probabilidade de bater a meta</div>
+        <div class="beneficio">Menos tempo operando no caos</div>
+        <div class="beneficio">Equipe com menos desgaste</div>
+      </div>
+    </div>
+
+    <div class="captura-form-wrap">
+      <div class="form-titulo">Comece agora</div>
+      <div class="form-sub">Seus dados estão seguros. Leva menos de 3 minutos.</div>
+      <div class="campo">
+        <label>Nome</label>
+        <input type="text" id="campo-nome" placeholder="Ex: João Silva" autocomplete="name">
+      </div>
+      <div class="campo">
+        <label>E-mail</label>
+        <input type="email" id="campo-email" placeholder="joao@suaempresa.com" autocomplete="email">
+      </div>
+      <div class="campo">
+        <label>WhatsApp</label>
+        <input type="tel" id="campo-whats" placeholder="(11) 91234-5678" autocomplete="tel">
+      </div>
+      <button class="btn-principal" onclick="iniciarQuiz()">Iniciar Diagnóstico →</button>
+      <div class="form-rodape">🔒 Seus dados estão seguros. O diagnóstico leva menos de 3 minutos e você já sai com clareza.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TELA 2: QUESTIONÁRIO                      -->
+<!-- ══════════════════════════════════════════ -->
+<section id="tela-quiz" class="tela">
+  <div class="quiz-header">
+    <div class="quiz-logo">D<span>.</span>O<span>.</span>L<span>.</span></div>
+    <div class="quiz-progresso-wrap">
+      <div class="quiz-progresso-texto" id="progresso-texto">Fase 1 de 5</div>
+      <div class="quiz-progresso-bar">
+        <div class="quiz-progresso-fill" id="progresso-fill" style="width: 20%"></div>
+      </div>
+    </div>
+  </div>
+  <div class="quiz-inner" id="quiz-inner"></div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TELA 3: LOADING                           -->
+<!-- ══════════════════════════════════════════ -->
+<section id="tela-loading" class="tela">
+  <div class="loading-icone"></div>
+  <div class="loading-titulo">Analisando sua operação...</div>
+  <div class="loading-sub">Identificando os pontos exatos onde sua operação pode ganhar mais resultado — e onde está perdendo energia desnecessariamente.</div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- TELA 4: RESULTADO                         -->
+<!-- ══════════════════════════════════════════ -->
+<section id="tela-resultado" class="tela">
+  <div class="resultado-header">
+    <div class="resultado-header-logo">D<span>.</span>O<span>.</span>L<span>.</span></div>
+    <div class="resultado-header-divider"></div>
+    <div class="resultado-header-sub">Relatório D.O.L. — Diagnóstico Operacional de Lançamentos</div>
+  </div>
+  <div class="resultado-inner" id="resultado-inner"></div>
+</section>
+
+<script>
+// ══════════════════════════════════════════════
+// DADOS DO QUESTIONÁRIO
+// ══════════════════════════════════════════════
+const fases = [
+  {
+    nome: "Estratégia e Planejamento",
+    problemas: [
+      { id: "f1p1", texto: "Prazos são definidos de 'boca' ou perdidos no WhatsApp.", acao: "Crie um cronograma master compartilhado agora. Coloque todas as fases do lançamento em uma ferramenta visual (ClickUp, Notion ou planilha) com datas de início e fim. Enquanto os prazos ficarem no WhatsApp, eles não existem de verdade." },
+      { id: "f1p2", texto: "Não há um cronograma centralizado e visual da campanha.", acao: "Monte uma linha do tempo única com todas as fases: captação, aquecimento, abertura e carrinho. Deixe acessível para toda a equipe. Ninguém pode trabalhar bem no que não consegue ver." },
+      { id: "f1p3", texto: "As metas não ficam claras para toda a equipe.", acao: "Coloque os KPIs principais num painel visível a todos: meta de leads, CPL, taxa de abertura e meta de faturamento. Equipe que não vê a meta não joga para bater — simples assim." },
+      { id: "f1p4", texto: "A precificação e ofertas são decididas de última hora.", acao: "Defina preço, bônus, garantia e condições de pagamento antes de qualquer produção começar. Decisão de oferta em cima da hora gera retrabalho em cascata em copy e design." },
+      { id: "f1p5", texto: "O briefing é entregue em cima da hora.", acao: "Implemente uma regra: nenhuma produção começa sem o briefing assinado. O briefing deve ter produto, oferta, público, funil, metas e prazo. Se o briefing atrasa, o lançamento inteiro atrasa junto." },
+      { id: "f1p6", texto: "O funil não está claro nem acessível a todos.", acao: "Documente o funil em uma página: onde o lead entra, como ele avança, onde ele compra. Copy, design e tráfego precisam entender o mesmo funil para trabalhar alinhados." },
+      { id: "f1p7", texto: "As demandas ficam soltas — a equipe fica sabendo tudo de última hora.", acao: "Use uma ferramenta de gestão de tarefas com data de entrega em cada demanda. Toda tarefa deve ter: responsável, prazo e status visível. Demanda solta é demanda que não acontece no tempo certo." },
+      { id: "f1p8", texto: "Não há definição clara de papéis: quem decide o quê e até quando.", acao: "Crie uma tabela de papéis: para cada entrega, quem executa, quem revisa e quem aprova. Sem isso, todo mundo espera o outro decidir — e ninguém decide." },
+      { id: "f1p9", texto: "O orçamento do lançamento não está documentado nem distribuído por fase.", acao: "Distribua o orçamento antes de qualquer investimento: tráfego, produção e reserva de contingência. Quem não planeja o orçamento por fase não sabe se o lançamento foi lucrativo." },
+    ],
+    processos: [
+      { id: "f1o1", texto: "Temos um briefing completo e documentado.", passo: "Continue usando o template de briefing. Revisite e atualize o modelo a cada lançamento com os aprendizados do anterior." },
+      { id: "f1o2", texto: "Todos sabem exatamente quando começa e termina cada fase.", passo: "Mantenha o cronograma master atualizado. Adicione marcos de validação em cada fase para garantir que os prazos estão sendo cumpridos." },
+      { id: "f1o3", texto: "Os KPIs (metas) estão visíveis para acompanhamento.", passo: "Avance para revisões semanais das métricas com a equipe. Visibilidade + revisão periódica = time orientado a resultado." },
+      { id: "f1o4", texto: "Todos entendem o funil.", passo: "Faça uma reunião de alinhamento de funil no início de cada lançamento. 30 minutos de alinhamento valem mais do que qualquer documento técnico." },
+      { id: "f1o5", texto: "Usamos ferramentas para registrar e acompanhar todas as demandas.", passo: "Garanta que 100% da equipe está usando a ferramenta. Demanda fora da ferramenta é demanda invisível." },
+      { id: "f1o6", texto: "Existe um documento de papéis e responsabilidades acessível a todos.", passo: "Revise o documento de papéis no início de cada lançamento — papéis mudam quando o time muda." },
+      { id: "f1o7", texto: "O orçamento está planejado e distribuído por fase do lançamento.", passo: "Após cada lançamento, compare o orçamento planejado com o realizado. Esse delta é onde estão os ajustes para o próximo." },
+    ]
+  },
+  {
+    nome: "Produção de Conteúdo e Copy",
+    problemas: [
+      { id: "f2p1", texto: "Copys são aprovadas no susto e geram retrabalho.", acao: "Defina uma data de congelamento de copy para cada peça — após essa data, nenhuma alteração sem aprovação do gestor. Retrabalho de última hora em copy é o maior gerador de atraso em produção." },
+      { id: "f2p2", texto: "Designers e editores ficam parados esperando a copy chegar.", acao: "Implemente o fluxo fixo: copy entrega → design executa → especialista aprova. Nunca em paralelo, nunca invertido. Se o designer não tem copy, ele não começa — e o prazo não espera." },
+      { id: "f2p3", texto: "Perdemos muito tempo procurando os arquivos finais.", acao: "Crie uma pasta 'FINAL' em cada subpasta do Drive e estabeleça a regra: só vai para FINAL o arquivo aprovado. Uma regra simples elimina horas de busca." },
+      { id: "f2p4", texto: "Falta de padronização nas pastas do Drive.", acao: "Monte uma estrutura de pastas padrão por lançamento e replique em todos os próximos: LANÇAMENTO > CAPTAÇÃO / AQUECIMENTO / CARRINHO > COPY / DESIGN / APROVADOS. Uma vez criado o padrão, não improvise mais." },
+      { id: "f2p5", texto: "O copywriter não tem clareza do que priorizar nas suas tarefas.", acao: "Toda semana, o gestor define com o copywriter as 3 entregas mais críticas. Sem hierarquia de prioridade, o copy produz no ritmo errado." },
+      { id: "f2p6", texto: "Não temos calendário de conteúdo com datas de entrega e aprovação por peça.", acao: "Crie um calendário com todas as peças, data de entrega da copy, data de entrega do design e prazo de aprovação. Sem esse calendário, toda entrega vira urgência — mesmo as planejadas com antecedência." },
+      { id: "f2p7", texto: "O especialista não tem visibilidade do que precisa aprovar nem até quando.", acao: "Crie uma fila de aprovação centralizada para o especialista — uma lista única com o que está esperando aprovação e o prazo de cada item. Especialista sem fila visível é o maior gargalo silencioso de qualquer lançamento." },
+    ],
+    processos: [
+      { id: "f2o1", texto: "Temos um fluxo claro de aprovação: Copy → Design.", passo: "Documente o fluxo com datas por peça e compartilhe com toda a equipe no início do lançamento." },
+      { id: "f2o2", texto: "Usamos templates e padrões de nomenclatura.", passo: "Revise os templates a cada lançamento. O que mudou na estratégia pode demandar uma atualização nos modelos." },
+      { id: "f2o3", texto: "O especialista aprova tudo em um único lugar.", passo: "Avance para um processo com prazo definido de resposta. Aprovação centralizada + prazo = gargalo eliminado." },
+      { id: "f2o4", texto: "O copy está alinhado com as entregas e com a equipe.", passo: "Mantenha a reunião semanal de alinhamento entre copy e gestão. Esse ritual garante que o alinhamento não se perde ao longo do lançamento." },
+      { id: "f2o5", texto: "Temos um calendário de conteúdo com prazos de entrega e aprovação definidos.", passo: "Adicione ao calendário um campo de status por peça: em produção, aguardando aprovação, aprovado. Visibilidade total do pipeline." },
+      { id: "f2o6", texto: "O especialista tem visibilidade clara do que precisa revisar e quando.", passo: "Automatize o lembrete de aprovações pendentes. Um aviso automático no dia do prazo elimina o follow-up manual." },
+    ]
+  },
+  {
+    nome: "Captação e Pré-lançamento",
+    problemas: [
+      { id: "f3p1", texto: "Não sabemos se todas as páginas estão tagueadas corretamente.", acao: "Entre no gerenciador de eventos do Meta e do Google e confirme que os eventos estão disparando antes de qualquer tráfego. Sem tagueamento correto, você investe sem conseguir medir o que funciona." },
+      { id: "f3p2", texto: "Os criativos sobem na correria para o tráfego.", acao: "Defina um prazo de entrega de criativos com pelo menos 48h de antecedência em relação ao início do tráfego. Criativo subido na correria não foi testado — e criativo não testado desperdiça verba." },
+      { id: "f3p3", texto: "Esquecemos de testar a automação de e-mail e WhatsApp.", acao: "Dispare um lead de teste e percorra a automação completa: confirme que o e-mail chegou, o WhatsApp foi enviado e a tag aplicada. Faça isso com pelo menos 48h antes da captação." },
+      { id: "f3p4", texto: "A rotina de avisos nos grupos vira bagunça.", acao: "Monte um calendário de comunicação nos grupos: mensagem, data, horário e responsável. Sem esse calendário, a comunicação fica irregular e o engajamento cai antes do lançamento começar." },
+      { id: "f3p5", texto: "Não temos processo de teste da jornada completa do lead.", acao: "Simule a experiência do zero: clique no anúncio, preencha o formulário, entre no grupo ou receba o e-mail de boas-vindas. Uma hora de teste evita dias de captação quebrada." },
+      { id: "f3p6", texto: "Não acompanhamos o custo por lead em tempo real durante a captação.", acao: "Defina um CPL-alvo antes de começar. Se ultrapassar em 2 dias seguidos, o gestor de tráfego pausa e testa novo criativo sem precisar de reunião. Quem não monitora CPL não sabe quando está perdendo dinheiro." },
+    ],
+    processos: [
+      { id: "f3o1", texto: "Temos checklist de revisão de páginas (QA).", passo: "Expanda o checklist a cada lançamento com os erros encontrados no anterior. Um bom checklist é construído ao longo do tempo." },
+      { id: "f3o2", texto: "As automações são testadas com antecedência.", passo: "Adicione ao teste de automações a verificação de segmentação: o lead está entrando nas listas certas? Tags corretas?" },
+      { id: "f3o3", texto: "Existe um calendário definido de disparos nos grupos.", passo: "Adicione ao calendário o monitoramento de engajamento: quantas reações, respostas e saídas cada tipo de mensagem gera. Isso informa o próximo lançamento." },
+      { id: "f3o4", texto: "Realizamos um teste completo da jornada do lead antes de ir ao ar.", passo: "Faça o teste com pelo menos 2 perfis diferentes — mobile e desktop. A jornada quebrada no mobile é a mais comum e a menos testada." },
+      { id: "f3o5", texto: "Acompanhamos CPL e performance dos criativos em tempo real durante a captação.", passo: "Avance para um dashboard que mostra CPL por criativo e por público. Isso permite pausar o que não funciona antes de desperdiçar mais verba." },
+    ]
+  },
+  {
+    nome: "Abertura e Carrinho",
+    problemas: [
+      { id: "f4p1", texto: "A equipe de suporte fica sobrecarregada e sem direcionamento.", acao: "Faça um briefing de suporte antes da abertura com: roteiro de respostas para as 10 dúvidas mais comuns e escalada para casos que o suporte não resolve. Suporte sem briefing improvisa — e improviso em carrinho gera abandono de compra." },
+      { id: "f4p2", texto: "Links de checkout quebram ou saem com preço errado.", acao: "Adicione ao checklist da Hora H: testar o link de checkout com compra real de R$1,00, confirmar o preço na página e no checkout. Essa verificação de 5 minutos evita horas de prejuízo." },
+      { id: "f4p3", texto: "O acompanhamento de vendas é feito de forma manual e lenta.", acao: "Monte um painel de vendas atualizado de hora em hora durante o carrinho: visitas, checkouts iniciados e compras finalizadas. Qualquer plataforma de vendas tem esses dados — é só centralizá-los." },
+      { id: "f4p4", texto: "Falta um plano de contingência se a plataforma cair.", acao: "Defina agora: quem aciona o suporte da plataforma, qual é o link alternativo de checkout e como a comunicação vai para os leads se a plataforma cair. Essa conversa precisa acontecer com calma — não no pânico." },
+      { id: "f4p5", texto: "Não temos script de recuperação de carrinho abandonado ativo durante as vendas.", acao: "Ative a sequência mínima antes de abrir o carrinho: e-mail 1h após abandono, e-mail 24h após, WhatsApp 48h após. Recuperação de carrinho é onde fica boa parte do dinheiro que parece perdido." },
+      { id: "f4p6", texto: "A divisão financeira não está definida antes da abertura do carrinho.", acao: "Documente e assine a divisão financeira antes de qualquer venda: receita bruta, comissão do coprodutor, fee da agência e custos de tráfego. Essa conversa depois do carrinho gera conflito. Antes gera alinhamento." },
+    ],
+    processos: [
+      { id: "f4o1", texto: "A equipe de recuperação de vendas tem roteiros prontos.", passo: "Após cada carrinho, atualize os roteiros com as objeções novas que apareceram no suporte. Roteiro vivo converte mais do que roteiro estático." },
+      { id: "f4o2", texto: "Temos um checklist de 'Hora H' para abertura do carrinho.", passo: "Adicione ao checklist um campo de 'responsável por verificar cada item'. Isso transforma o checklist em uma responsabilidade clara, não uma formalidade." },
+      { id: "f4o3", texto: "As métricas de conversão são atualizadas em tempo real.", passo: "Avance para um dashboard que compara as métricas atuais com as do lançamento anterior no mesmo período. Isso cria referência e acelera as decisões." },
+      { id: "f4o4", texto: "Temos fluxo ativo de recuperação de carrinho (e-mail + WhatsApp) durante o carrinho.", passo: "Teste ângulos diferentes em cada mensagem de recuperação. Urgência, bônus, depoimento — descubra o que converte mais no seu público." },
+      { id: "f4o5", texto: "A divisão financeira está documentada e acordada antes da abertura do carrinho.", passo: "Use o registro financeiro de cada lançamento para construir um histórico de margens. Isso informa as decisões de precificação do próximo." },
+    ]
+  },
+  {
+    nome: "Pós-lançamento e Debriefing",
+    problemas: [
+      { id: "f5p1", texto: "Acaba o carrinho e a equipe 'desaparece'.", acao: "Defina antes do lançamento quem é responsável pelo pós-venda: acesso à plataforma, boas-vindas no grupo e suporte inicial. Se isso não estiver definido antes, não acontece depois. Aluno confuso nos primeiros dias cancela." },
+      { id: "f5p2", texto: "Não fazemos reunião de debriefing documentada.", acao: "Agende a reunião de debriefing imediatamente — antes do próximo lançamento começar. 90 minutos com a equipe documentando o que funcionou, o que falhou e o que muda. Sem registro, o aprendizado se perde." },
+      { id: "f5p3", texto: "O onboarding dos novos alunos é confuso.", acao: "Mapeie a jornada do novo aluno: recebimento do acesso, mensagem de boas-vindas, orientação de onde começar e canal de suporte. Faça isso antes do carrinho fechar — não depois que os alunos já estão perdidos." },
+      { id: "f5p4", texto: "Os mesmos erros se repetem no próximo lançamento.", acao: "Crie um documento de lições aprendidas após o debriefing. Para cada erro: o que aconteceu, por que aconteceu e o que vai mudar. Esse documento vira o briefing operacional do próximo lançamento." },
+      { id: "f5p5", texto: "Não temos processo de coleta de depoimentos logo após o lançamento.", acao: "Envie a mensagem pedindo depoimento nos primeiros 5 dias após o encerramento. Esse é o momento em que o aluno está mais animado. Um modelo de mensagem simples já resolve — o que falta é o processo." },
+      { id: "f5p6", texto: "Não existe um repositório de lições aprendidas de cada lançamento.", acao: "Crie uma pasta ou documento central com o registro de cada lançamento: o que deu certo, o que falhou, os números finais e as decisões tomadas. Esse histórico vale mais do que qualquer playbook genérico." },
+      { id: "f5p7", texto: "Não sabemos ao certo quanto o lançamento lucrou de verdade.", acao: "Preencha o resultado financeiro em até 3 dias após o encerramento: receita bruta, reembolsos, custo de tráfego e lucro líquido. Quem não fecha esse número não sabe se o lançamento valeu a pena." },
+    ],
+    processos: [
+      { id: "f5o1", texto: "Garantimos a entrega e o suporte inicial aos alunos.", passo: "Monte um checklist de pós-venda com: envio de acesso em até 24h, boas-vindas no grupo, orientação de onde começar e canal de suporte identificado." },
+      { id: "f5o2", texto: "Preenchemos um documento com 'o que deu bom e o que deu ruim'.", passo: "Use o documento para montar os 3 ajustes prioritários do próximo lançamento. Aprendizado sem aplicação é curiosidade, não processo." },
+      { id: "f5o3", texto: "Criamos planos de ação baseados no lançamento anterior.", passo: "Coloque os ajustes do lançamento anterior no cronograma do próximo como entregas reais, com responsável e prazo. Isso garante que o aprendizado se converte em melhoria." },
+      { id: "f5o4", texto: "Temos um processo definido para coleta de depoimentos nos primeiros dias.", passo: "Automatize o disparo da mensagem de pedido de depoimento no 5º dia pós-encerramento. Torne isso uma entrega do cronograma, não uma lembrança eventual." },
+      { id: "f5o5", texto: "Mantemos um repositório centralizado de lições aprendidas.", passo: "Com o tempo, use o repositório para identificar padrões: quais problemas se repetem entre lançamentos? Esses são os processos que precisam de documentação permanente." },
+      { id: "f5o6", texto: "Temos um relatório financeiro consolidado do lançamento.", passo: "Use o histórico financeiro de múltiplos lançamentos para calcular o ticket médio de retorno por lead. Esse número informa quanto você pode gastar por lead no próximo." },
+    ]
+  }
+];
+
+// ══════════════════════════════════════════════
+// ESTADO
+// ══════════════════════════════════════════════
+let estado = {
+  nome: '',
+  faseAtual: 0,
+  respostas: {} // id => true/false
+};
+
+// ══════════════════════════════════════════════
+// NAVEGAÇÃO
+// ══════════════════════════════════════════════
+function mostrarTela(id) {
+  document.querySelectorAll('.tela').forEach(t => {
+    t.classList.remove('ativa');
+    t.style.display = 'none';
+  });
+  const t = document.getElementById(id);
+  t.style.display = 'flex';
+  setTimeout(() => t.classList.add('ativa'), 10);
+  window.scrollTo(0, 0);
+}
+
+function iniciarQuiz() {
+  const nome = document.getElementById('campo-nome').value.trim();
+  if (!nome) { alert('Por favor, informe seu nome para continuar.'); return; }
+  estado.nome = nome.split(' ')[0];
+  estado.faseAtual = 0;
+  renderizarFase(0);
+  mostrarTela('tela-quiz');
+}
+
+function renderizarFase(idx) {
+  const fase = fases[idx];
+  const progPct = ((idx + 1) / fases.length) * 100;
+  document.getElementById('progresso-texto').textContent = `Fase ${idx + 1} de ${fases.length}`;
+  document.getElementById('progresso-fill').style.width = progPct + '%';
+
+  let html = `
+    <div class="fase-badge"><span class="fase-numero">${idx + 1}</span> Fase ${idx + 1} de ${fases.length}</div>
+    <p class="quiz-instrucao">Seja honesto. Quanto mais preciso você for, mais útil será o seu diagnóstico.</p>
+    <h2 class="quiz-fase-titulo">${fase.nome}</h2>
+    <div class="secao-titulo neg">Problemas que você enfrenta</div>
+    <div class="opcoes">
+  `;
+
+  fase.problemas.forEach(p => {
+    const sel = estado.respostas[p.id] ? ' selecionada neg' : '';
+    html += `
+      <div class="opcao neg${sel}" onclick="toggleOpcao('${p.id}', 'neg', this)">
+        <div class="opcao-check">
+          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+            <path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="opcao-texto">${p.texto}</span>
+      </div>
+    `;
+  });
+
+  html += `</div><div class="secao-titulo pos">Processos que você já possui</div><div class="opcoes">`;
+
+  fase.processos.forEach(p => {
+    const sel = estado.respostas[p.id] ? ' selecionada pos' : '';
+    html += `
+      <div class="opcao pos${sel}" onclick="toggleOpcao('${p.id}', 'pos', this)">
+        <div class="opcao-check">
+          <svg width="10" height="8" viewBox="0 0 10 8" fill="none">
+            <path d="M1 4L3.5 6.5L9 1" stroke="white" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </div>
+        <span class="opcao-texto">${p.texto}</span>
+      </div>
+    `;
+  });
+
+  const isUltima = idx === fases.length - 1;
+  html += `
+    </div>
+    <div class="quiz-nav">
+      <button class="btn-voltar" onclick="voltarFase()">${idx === 0 ? '← Voltar ao início' : '← Fase anterior'}</button>
+      <button class="btn-avancar" onclick="avancarFase()">${isUltima ? 'Ver meu diagnóstico →' : 'Próxima fase →'}</button>
+    </div>
+  `;
+
+  document.getElementById('quiz-inner').innerHTML = html;
+  window.scrollTo(0, 0);
+}
+
+function toggleOpcao(id, tipo, el) {
+  if (estado.respostas[id]) {
+    delete estado.respostas[id];
+    el.classList.remove('selecionada', tipo);
+  } else {
+    estado.respostas[id] = true;
+    el.classList.add('selecionada', tipo);
+  }
+}
+
+function voltarFase() {
+  if (estado.faseAtual === 0) { mostrarTela('tela-captura'); return; }
+  estado.faseAtual--;
+  renderizarFase(estado.faseAtual);
+}
+
+function avancarFase() {
+  if (estado.faseAtual < fases.length - 1) {
+    estado.faseAtual++;
+    renderizarFase(estado.faseAtual);
+  } else {
+    mostrarTela('tela-loading');
+    setTimeout(() => {
+      gerarResultado();
+      mostrarTela('tela-resultado');
+    }, 2200);
+  }
+}
+
+// ══════════════════════════════════════════════
+// CÁLCULO DE SCORE
+// ══════════════════════════════════════════════
+function calcularScoreFase(faseIdx) {
+  const fase = fases[faseIdx];
+  let pontos = 0;
+  const maxPontos = fase.processos.length;
+
+  fase.processos.forEach(p => { if (estado.respostas[p.id]) pontos += 1; });
+  fase.problemas.forEach(p => { if (estado.respostas[p.id]) pontos -= 0.5; });
+
+  pontos = Math.max(0, pontos);
+  const pct = Math.round((pontos / maxPontos) * 100);
+  let nivel = pct >= 70 ? 'otimo' : pct >= 40 ? 'atencao' : 'critico';
+  return { pct, nivel };
+}
+
+function calcularScoreGeral() {
+  let total = 0;
+  fases.forEach((_, i) => { total += calcularScoreFase(i).pct; });
+  return Math.round(total / fases.length);
+}
+
+// ══════════════════════════════════════════════
+// GERAÇÃO DO RESULTADO
+// ══════════════════════════════════════════════
+function gerarResultado() {
+  const scoreGeral = calcularScoreGeral();
+  const nivelGeral = scoreGeral >= 70 ? 'otimo' : scoreGeral >= 40 ? 'atencao' : 'critico';
+
+  const diagnosticoTextos = {
+    otimo: {
+      label: '✦ Operação Otimizada',
+      titulo: 'Sua base está sólida, ' + estado.nome + '. O jogo agora é escalar.',
+      texto: 'Você já eliminou a maioria dos gargalos que travam outros gestores. Agora o desafio é outro: crescer sem multiplicar o esforço. É exatamente aqui que o S.O.L. pode fazer a diferença — estruturando o que já funciona para que escale sem depender de você em tudo.'
+    },
+    atencao: {
+      label: '⚠ Requer Atenção',
+      titulo: estado.nome + ', sua operação entrega — mas custa mais do que deveria.',
+      texto: 'Você tem processos, mas com atrito. Está investindo tempo e energia em pontos que, se ajustados, aumentariam diretamente sua probabilidade de bater metas. O caminho existe. O diagnóstico abaixo mostra exatamente onde começar.'
+    },
+    critico: {
+      label: '🔴 Operação em Risco',
+      titulo: estado.nome + ', sua operação ainda depende de força bruta para funcionar.',
+      texto: 'Isso não é um problema de esforço — é um problema de estrutura. Nesse cenário, aumentar o volume do lançamento não aumenta o resultado: só aumenta o caos. O diagnóstico abaixo mostra os pontos mais urgentes. Comece por eles.'
+    }
+  };
+
+  const diag = diagnosticoTextos[nivelGeral];
+
+  // Ordenar fases por criticidade
+  const fasesOrdenadas = fases.map((f, i) => ({ ...f, idx: i, score: calcularScoreFase(i) }))
+    .sort((a, b) => a.score.pct - b.score.pct);
+
+  const nivelLabel = { otimo: 'Ótimo', atencao: 'Atenção', critico: 'Crítico' };
+  const prioLabel = { otimo: 'Baixa', atencao: 'Média', critico: 'Alta' };
+  const prioClass = { otimo: 'prio-baixa', atencao: 'prio-media', critico: 'prio-alta' };
+
+  // Painel de fases (ordem original)
+  let painelHTML = `
+    <div class="painel-fases">
+      <div class="painel-fases-header">
+        <span>Fase</span>
+        <span style="text-align:center">Score</span>
+        <span style="text-align:center">Status</span>
+        <span style="text-align:center">Prioridade</span>
+      </div>
+  `;
+  fases.forEach((f, i) => {
+    const s = calcularScoreFase(i);
+    painelHTML += `
+      <div class="painel-fase-row">
+        <div class="painel-fase-nome">${f.nome}</div>
+        <div class="painel-fase-score" style="color:${s.nivel==='critico'?'var(--vermelho)':s.nivel==='atencao'?'var(--amarelo)':'var(--ouro)'}">${s.pct}%</div>
+        <div><span class="status-badge status-${s.nivel}">${nivelLabel[s.nivel]}</span></div>
+        <div class="prio-badge ${prioClass[s.nivel]}">${prioLabel[s.nivel]}</div>
+      </div>
+    `;
+  });
+  painelHTML += `</div>`;
+
+  // Plano personalizado por fase (ordem de criticidade)
+  let planoHTML = '';
+  fasesOrdenadas.forEach(fase => {
+    const s = fase.score;
+    const problemasAtivos = fase.problemas.filter(p => estado.respostas[p.id]);
+    const processosAusentes = fase.processos.filter(p => !estado.respostas[p.id]);
+    const temAcoes = problemasAtivos.length > 0 || processosAusentes.length > 0;
+
+    let bodyContent = '';
+
+    if (s.nivel === 'otimo' && !temAcoes) {
+      bodyContent = `<div class="fase-otima-msg">✓ Sua operação nessa fase está sólida. Continue mantendo os processos ativos e revisando após cada lançamento para garantir que a consistência se mantém com o crescimento.</div>`;
+    } else {
+      if (problemasAtivos.length > 0) {
+        bodyContent += `<div class="plano-secao-label urgente">🔴 Ações urgentes — problemas confirmados</div><div class="urgente">`;
+        problemasAtivos.forEach(p => {
+          bodyContent += `
+            <div class="acao-item">
+              <div class="acao-dot"></div>
+              <div>
+                <div class="acao-problema">"${p.texto}"</div>
+                <div class="acao-texto">${p.acao}</div>
+              </div>
+            </div>
+          `;
+        });
+        bodyContent += `</div>`;
+      }
+
+      if (processosAusentes.length > 0) {
+        bodyContent += `<div class="plano-secao-label proximo">→ Próximos passos — processos ainda não implementados</div><div class="proximo-grupo">`;
+        processosAusentes.forEach(p => {
+          bodyContent += `
+            <div class="acao-item">
+              <div class="acao-dot"></div>
+              <div>
+                <div class="acao-problema">${p.texto.replace('Temos', 'Ainda não temos').replace('Existe', 'Ainda não existe').replace('Realizamos', 'Ainda não realizamos').replace('Acompanhamos', 'Ainda não acompanhamos').replace('Garantimos', 'Ainda não garantimos').replace('Preenchemos', 'Ainda não preenchemos').replace('Criamos', 'Ainda não criamos').replace('Mantemos', 'Ainda não mantemos')}</div>
+                <div class="acao-texto">${p.passo}</div>
+              </div>
+            </div>
+          `;
+        });
+        bodyContent += `</div>`;
+      }
+    }
+
+    planoHTML += `
+      <div class="plano-secao">
+        <div class="plano-fase-header ${s.nivel}" onclick="toggleFase(this)">
+          <div class="plano-fase-nome">Fase ${fase.idx + 1} — ${fase.nome}</div>
+          <div class="plano-fase-score-badge" style="color:${s.nivel==='critico'?'var(--vermelho)':s.nivel==='atencao'?'var(--amarelo)':'var(--ouro)'}">${s.pct}%</div>
+          <span class="status-badge status-${s.nivel}">${nivelLabel[s.nivel]}</span>
+          <svg class="plano-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="6 9 12 15 18 9"/></svg>
+        </div>
+        <div class="plano-fase-body ${fase.idx === fasesOrdenadas[0].idx ? 'aberta' : ''}">
+          ${bodyContent}
+        </div>
+      </div>
+    `;
+  });
+  if (fasesOrdenadas[0]) {
+    // marca o header da fase mais crítica como aberto
+    planoHTML = planoHTML.replace(
+      `plano-fase-header ${fasesOrdenadas[0].score.nivel}" onclick`,
+      `plano-fase-header ${fasesOrdenadas[0].score.nivel} aberta" onclick`
+    );
+  }
+
+  const html = `
+    <div class="resultado-saudacao">
+      <div class="resultado-saudacao-tag">Relatório D.O.L. · Diagnóstico Operacional de Lançamentos</div>
+      <h1 class="resultado-saudacao-titulo">Aqui está o seu diagnóstico, ${estado.nome}.</h1>
+      <p class="resultado-saudacao-texto">Com base no que você respondeu, mapeamos os gargalos da sua operação e montamos um plano de ação na ordem certa — começando pelos pontos que mais estão travando seus resultados agora.</p>
+    </div>
+
+    ${painelHTML}
+
+    <div class="diagnostico-geral ${nivelGeral}">
+      <div class="diag-label">${diag.label}</div>
+      <div class="diag-titulo">${diag.titulo}</div>
+      <div class="diag-texto">${diag.texto}</div>
+    </div>
+
+    <h2 style="font-family:'Playfair Display',serif;font-size:26px;margin-bottom:8px;color:var(--preto)">Seu plano de ação personalizado</h2>
+    <p style="font-size:14px;color:var(--cinza-texto);margin-bottom:28px;line-height:1.6">Ordenado da fase mais crítica para a mais sólida. As <span style="color:var(--vermelho);font-weight:600">ações urgentes</span> vêm dos problemas que você confirmou. Os <span style="color:var(--azul);font-weight:600">próximos passos</span> são os processos que ainda não existem na sua operação.</p>
+
+    ${planoHTML}
+
+    <div class="ponte">
+      <div class="ponte-tag">✦ O que vem depois</div>
+      <h2 class="ponte-titulo">Agora você sabe onde estão os gargalos.<br>A pergunta é: quanto tempo vai levar para resolver cada um deles sozinho?</h2>
+      <p class="ponte-texto">A maioria dos gestores que fazem esse diagnóstico reconhece tudo que está aqui. Não é falta de conhecimento — é falta de tempo, de estrutura e de alguém que já tenha montado isso antes.</p>
+      <p class="ponte-texto">O problema não é saber o que fazer. O problema é que, no meio de um lançamento, você não tem bandwidth para parar, estruturar e implementar. E o próximo lançamento começa antes que o anterior termine de ser processado.</p>
+      <div class="ponte-destaque">O S.O.L. nasceu de lançamentos reais — de cronogramas que quebraram, copys que atrasaram e checkouts que falharam na hora H. Cada item do plano que você acabou de ler foi documentado dentro de operações reais.</div>
+      <div class="ponte-contraste">
+        <div class="contraste-col contraste-sem">
+          <div class="contraste-titulo">Sem o S.O.L.</div>
+          <div class="contraste-item">Você sabe o que fazer, mas faz no improviso porque o lançamento não espera.</div>
+          <div class="contraste-item">Cada lançamento começa quase do zero — os mesmos erros, o mesmo caos.</div>
+          <div class="contraste-item">A equipe depende de você para saber o que fazer a cada passo.</div>
+          <div class="contraste-item">O resultado depende mais de esforço do que de processo.</div>
+        </div>
+        <div class="contraste-col contraste-com">
+          <div class="contraste-titulo">Com o S.O.L.</div>
+          <div class="contraste-item">Cada fase tem um fluxo documentado — a equipe sabe o que fazer sem precisar de você em tudo.</div>
+          <div class="contraste-item">O checklist existe antes do lançamento começar, não no meio do pânico.</div>
+          <div class="contraste-item">Você tem visibilidade do que está acontecendo em tempo real — e sabe onde agir.</div>
+          <div class="contraste-item">O próximo lançamento começa mais forte porque o anterior foi registrado.</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cta-wrap">
+      <div class="cta-top">
+        <div class="cta-top-titulo">Aumente sua probabilidade de bater as metas — sem precisar trabalhar mais para isso.</div>
+        <p class="cta-top-texto">O S.O.L. não é mais uma ferramenta pra você configurar sozinho. É um processo validado, implementado lado a lado com você — pra que cada fase do seu lançamento tenha um caminho claro, sua equipe saiba exatamente o que fazer, e você pare de depender de força bruta para entregar resultado.</p>
+      </div>
+      <div class="cta-bottom">
+        <p class="cta-bottom-texto">Implementação guiada. Você não configura sozinho. Nossa equipe constrói o processo com você — fase por fase, adaptado ao seu lançamento.</p>
+        <button class="btn-cta">Quero estruturar minha operação →</button>
+        <div class="cta-rodape">Implementação guiada para estruturar sua agência de uma vez por todas.</div>
+      </div>
+    </div>
+
+    <div class="pdf-wrap">
+      <div class="pdf-texto-wrap">
+        <div class="pdf-titulo">Quer guardar esse diagnóstico para compartilhar com sua equipe?</div>
+        <div class="pdf-sub">Manda o relatório completo para o seu e-mail — com os gargalos identificados, o plano de ação e as ações prioritárias. Chega em menos de 1 minuto.</div>
+      </div>
+      <button class="btn-pdf" onclick="enviarPDF()">Receber por e-mail</button>
+    </div>
+  `;
+
+  document.getElementById('resultado-inner').innerHTML = html;
+}
+
+function toggleFase(header) {
+  header.classList.toggle('aberta');
+  const body = header.nextElementSibling;
+  body.classList.toggle('aberta');
+}
+
+function enviarPDF() {
+  alert('Relatório enviado para o seu e-mail! (Integração com serviço de e-mail a ser configurada.)');
+}
+</script>
+</body>
+</html>
